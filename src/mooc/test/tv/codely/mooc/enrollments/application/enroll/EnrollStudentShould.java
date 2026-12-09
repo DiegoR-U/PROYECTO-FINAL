@@ -2,6 +2,7 @@ package tv.codely.mooc.enrollments.application.enroll;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import tv.codely.mooc.courses.domain.CourseId;
 import tv.codely.mooc.courses.domain.CourseIdMother;
 import tv.codely.mooc.courses.domain.CourseMother;
@@ -13,6 +14,8 @@ import tv.codely.mooc.enrollments.domain.EnrollmentPolicy;
 import tv.codely.mooc.enrollments.domain.EnrollmentRepository;
 import tv.codely.mooc.enrollments.domain.StudentLookup;
 import tv.codely.mooc.enrollments.domain.StudentNotExist;
+import tv.codely.mooc.students.domain.StudentId;
+import tv.codely.mooc.students.domain.StudentIdMother;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,8 +23,6 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import org.mockito.ArgumentCaptor;
-
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -31,11 +32,12 @@ import static org.mockito.Mockito.when;
 final class EnrollStudentShould {
 
     private static final String ENROLLMENT_ID = "e1";
-    private static final String STUDENT_ID    = "s1";
 
-    private CourseRepository     courseRepository;      // doble 1
-    private StudentLookup        studentLookup;         // doble 2
-    private EnrollmentRepository enrollmentRepository;  // doble 3
+    private final StudentId studentId = StudentIdMother.random();
+
+    private CourseRepository     courseRepository;
+    private StudentLookup        studentLookup;
+    private EnrollmentRepository enrollmentRepository;
     private EnrollStudent        enrollStudent;
 
     @BeforeEach
@@ -56,18 +58,18 @@ final class EnrollStudentShould {
     void enroll_student_when_course_and_student_exist() {
         CourseId courseId = CourseIdMother.random();
         givenCourseExists(courseId);
-        givenStudentExists(STUDENT_ID);
-        when(enrollmentRepository.searchByStudent(STUDENT_ID)).thenReturn(List.of());
+        givenStudentExists();
+        when(enrollmentRepository.searchByStudent(studentId)).thenReturn(List.of());
 
-        enrollStudent.enroll(ENROLLMENT_ID, STUDENT_ID, courseId);
+        enrollStudent.enroll(ENROLLMENT_ID, studentId, courseId);
 
-        ArgumentCaptor<Enrollment> enrollmentCaptor = ArgumentCaptor.forClass(Enrollment.class);
-        verify(enrollmentRepository, times(1)).save(enrollmentCaptor.capture());
+        ArgumentCaptor<Enrollment> captor = ArgumentCaptor.forClass(Enrollment.class);
+        verify(enrollmentRepository, times(1)).save(captor.capture());
 
-        Enrollment savedEnrollment = enrollmentCaptor.getValue();
-        assertEquals(ENROLLMENT_ID, savedEnrollment.id());
-        assertEquals(STUDENT_ID, savedEnrollment.studentId());
-        assertEquals(courseId, savedEnrollment.courseId());
+        Enrollment saved = captor.getValue();
+        assertEquals(ENROLLMENT_ID, saved.id());
+        assertEquals(studentId, saved.studentId());
+        assertEquals(courseId, saved.courseId());
     }
 
     @Test
@@ -75,10 +77,7 @@ final class EnrollStudentShould {
         CourseId courseId = CourseIdMother.random();
         when(courseRepository.search(courseId)).thenReturn(Optional.empty());
 
-        assertThrows(
-            CourseNotExist.class,
-            () -> enrollStudent.enroll(ENROLLMENT_ID, STUDENT_ID, courseId)
-        );
+        assertThrows(CourseNotExist.class, () -> enrollStudent.enroll(ENROLLMENT_ID, studentId, courseId));
 
         verify(enrollmentRepository, never()).save(any());
     }
@@ -87,12 +86,9 @@ final class EnrollStudentShould {
     void fail_when_student_does_not_exist() {
         CourseId courseId = CourseIdMother.random();
         givenCourseExists(courseId);
-        when(studentLookup.exists(STUDENT_ID)).thenReturn(false);
+        when(studentLookup.exists(studentId)).thenReturn(false);
 
-        assertThrows(
-            StudentNotExist.class,
-            () -> enrollStudent.enroll(ENROLLMENT_ID, STUDENT_ID, courseId)
-        );
+        assertThrows(StudentNotExist.class, () -> enrollStudent.enroll(ENROLLMENT_ID, studentId, courseId));
 
         verify(enrollmentRepository, never()).save(any());
     }
@@ -101,14 +97,11 @@ final class EnrollStudentShould {
     void fail_when_student_is_already_enrolled() {
         CourseId courseId = CourseIdMother.random();
         givenCourseExists(courseId);
-        givenStudentExists(STUDENT_ID);
-        when(enrollmentRepository.searchByStudent(STUDENT_ID))
-            .thenReturn(List.of(new Enrollment("e0", STUDENT_ID, courseId)));
+        givenStudentExists();
+        when(enrollmentRepository.searchByStudent(studentId))
+            .thenReturn(List.of(new Enrollment("e0", studentId, courseId)));
 
-        assertThrows(
-            AlreadyEnrolled.class,
-            () -> enrollStudent.enroll(ENROLLMENT_ID, STUDENT_ID, courseId)
-        );
+        assertThrows(AlreadyEnrolled.class, () -> enrollStudent.enroll(ENROLLMENT_ID, studentId, courseId));
 
         verify(enrollmentRepository, never()).save(any());
     }
@@ -117,7 +110,7 @@ final class EnrollStudentShould {
         when(courseRepository.search(courseId)).thenReturn(Optional.of(CourseMother.random()));
     }
 
-    private void givenStudentExists(String studentId) {
+    private void givenStudentExists() {
         when(studentLookup.exists(studentId)).thenReturn(true);
     }
 }

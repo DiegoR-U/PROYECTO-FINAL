@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inscripciones</title>
+</head>
+<body>
+
+    <h1>Inscripción a cursos</h1>
+
+    <form id="enrollment-form">
+        <div>
+            <label for="studentId">ID del estudiante:</label>
+            <input type="text" id="studentId" name="studentId">
+        </div>
+
+        <div>
+            <label for="courseId">ID del curso:</label>
+            <input type="text" id="courseId" name="courseId">
+        </div>
+
+        <button type="submit" id="enroll-button">Inscribir</button>
+    </form>
+
+    <p id="message" role="status"></p>
+
+    <h2>Consultar inscripciones de un estudiante</h2>
+
+    <form id="search-form">
+        <div>
+            <label for="searchStudentId">ID del estudiante:</label>
+            <input type="text" id="searchStudentId" name="searchStudentId">
+        </div>
+
+        <button type="submit" id="search-button">Consultar</button>
+    </form>
+
+    <p id="search-message" role="status"></p>
+    <ul id="enrollments-list"></ul>
+
+    <script>
+        const enrollmentForm = document.getElementById("enrollment-form");
+        const message = document.getElementById("message");
+
+        enrollmentForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            const enrollment = {
+                studentId: document.getElementById("studentId").value.trim(),
+                courseId: document.getElementById("courseId").value.trim()
+            };
+
+            try {
+                const response = await fetch("/enrollments", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(enrollment)
+                });
+
+                message.textContent = await response.text();
+                message.dataset.status = response.status;
+            } catch (error) {
+                message.textContent = "Error al conectar con el servidor";
+                message.dataset.status = "error";
+            }
+        });
+
+        const searchForm = document.getElementById("search-form");
+        const searchMessage = document.getElementById("search-message");
+        const list = document.getElementById("enrollments-list");
+
+        searchForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+            list.innerHTML = "";
+
+            const studentId = document.getElementById("searchStudentId").value.trim();
+
+            try {
+                const response = await fetch("/students/" + encodeURIComponent(studentId) + "/enrollments");
+
+                if (response.ok) {
+                    const enrollments = await response.json();
+                    enrollments.forEach(function (enrollment) {
+                        const item = document.createElement("li");
+                        item.textContent = "Curso: " + enrollment.courseId;
+                        list.appendChild(item);
+                    });
+                    searchMessage.textContent = enrollments.length === 0
+                        ? "El estudiante no tiene inscripciones"
+                        : "Inscripciones encontradas: " + enrollments.length;
+                    searchMessage.dataset.count = enrollments.length;
+                } else {
+                    searchMessage.textContent = "ID de estudiante inválido";
+                    searchMessage.dataset.count = "";
+                }
+                searchMessage.dataset.status = response.status;
+            } catch (error) {
+                searchMessage.textContent = "Error al conectar con el servidor";
+                searchMessage.dataset.status = "error";
+            }
+        });
+    </script>
+
+</body>
+</html>

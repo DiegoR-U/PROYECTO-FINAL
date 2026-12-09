@@ -17,6 +17,8 @@ tags:
     description: Contador de cursos creados (Módulo MOOC)
   - name: Notifications
     description: Envío de boletines de cursos (Módulo MOOC)
+  - name: Enrollments
+    description: Inscripción de estudiantes en cursos (Módulo MOOC)
 paths:
   /health-check:
     get:
@@ -123,6 +125,48 @@ paths:
       responses:
         '201':
           description: Comando de notificación despachado
+  /enrollments:
+    post:
+      tags: [Enrollments]
+      summary: Inscribe a un estudiante en un curso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentRequest'
+      responses:
+        '201':
+          description: Inscripción registrada
+        '400':
+          description: studentId o courseId no es un UUID válido
+        '404':
+          description: El curso o el estudiante no existen
+        '409':
+          description: El estudiante ya está inscrito en el curso
+  /students/{id}/enrollments:
+    get:
+      tags: [Enrollments]
+      summary: Lista las inscripciones de un estudiante
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID del estudiante
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de inscripciones (vacía si no tiene)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EnrollmentResponse'
+        '400':
+          description: id no es un UUID válido
 components:
   schemas:
     HealthCheckResponse:
@@ -174,3 +218,25 @@ components:
         total:
           type: integer
           example: 3
+    EnrollmentRequest:
+      type: object
+      required: [studentId, courseId]
+      properties:
+        studentId:
+          type: string
+          format: uuid
+        courseId:
+          type: string
+          format: uuid
+    EnrollmentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        courseId:
+          type: string
+          format: uuid
