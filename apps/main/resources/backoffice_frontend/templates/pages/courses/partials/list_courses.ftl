@@ -42,15 +42,16 @@
 <script>
 
 
-    const COURSES_API_URL = `${window.location.protocol}//${window.location.hostname}:8040/courses`;
-
-    function addCoursesList(url) {
+    function addCoursesList(url, retries = 10) {
         console.log(url);
 
         const tableBody = document.getElementById("courses-list");
 
-        fetch(encodeURI(url))
+        fetch(url)
             .then(function (response) {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
                 return response.json();
             })
             .then(function (courses) {
@@ -64,7 +65,18 @@
                     courseRow.appendChild(tableCellFor(course.duration));
 
                     tableBody.appendChild(courseRow);
-                })
+                });
+
+                // Backoffice is updated from domain events and can be eventually consistent.
+                // For a filtered query, retry briefly when the projection has not arrived yet.
+                if (courses.length === 0 && retries > 0 && url.includes("?")) {
+                    setTimeout(function () {
+                        addCoursesList(url, retries - 1);
+                    }, 1000);
+                }
+            })
+            .catch(function () {
+                tableBody.innerHTML = '<tr><td colspan="3" class="py-4 px-6 text-red-600">No se pudieron cargar los cursos.</td></tr>';
             });
     }
 
@@ -142,14 +154,15 @@
         const inputs = Array.from(form.getElementsByTagName("input"))
                             .concat(Array.from(form.getElementsByTagName("select")));
 
-        const urlParts = inputs.map(input => input.name + "=" + input.value);
+        const params = new URLSearchParams();
+        inputs.forEach(input => params.append(input.name, input.value));
 
-        const url = COURSES_API_URL + "?" + urlParts.join("&");
+        const url = "http://localhost:8040/courses?" + params.toString();
 
         addCoursesList(url);
     }
 </script>
 
 <script>
-    addCoursesList(COURSES_API_URL);
+    addCoursesList("http://localhost:8040/courses");
 </script>

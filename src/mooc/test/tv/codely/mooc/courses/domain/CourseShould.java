@@ -129,27 +129,27 @@ final class CourseShould {
         assertNotEquals(first, second);
     }
 
-	@Test
-	void not_be_equal_when_duration_is_different() {
-		// Arrange
-		CourseId id = CourseIdMother.random();
-		CourseName name = CourseNameMother.random();
+    @Test
+    void not_be_equal_when_duration_is_different() {
+        // Arrange
+        CourseId id = CourseIdMother.random();
+        CourseName name = CourseNameMother.random();
 
-		Course first = new Course(
-			id,
-			name,
-			new CourseDuration("2 hours")
-		);
+        Course first = new Course(
+            id,
+            name,
+            CourseDurationMother.random()
+        );
 
-		Course second = new Course(
-			id,
-			name,
-			new CourseDuration("5 hours")
-		);
+        Course second = new Course(
+            id,
+            name,
+            CourseDurationMother.random()
+        );
 
-		// Act + Assert
-		assertNotEquals(first, second);
-	}
+        // Act + Assert
+        assertNotEquals(first, second);
+    }
 
     @Test
     void equal_courses_have_same_hash_code() {

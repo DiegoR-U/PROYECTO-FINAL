@@ -10,13 +10,13 @@ import tv.codely.backoffice.courses.domain.BackofficeCourseMother;
 import tv.codely.backoffice.courses.domain.BackofficeCourseRepository;
 import tv.codely.shared.domain.criteria.Criteria;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.Arrays;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 
-@Transactional
+@Transactional(transactionManager = "backoffice-transaction_manager")
 class MySqlBackofficeCourseRepositoryShould extends BackofficeContextInfrastructureTestCase {
     @Autowired
     @Qualifier("mySqlBackofficeCourseRepository")

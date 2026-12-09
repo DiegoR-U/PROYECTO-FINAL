@@ -1,175 +1,119 @@
 package tv.codely.mooc.courses.infrastructure.persistence;
 
-import tv.codely.mooc.courses.domain.Course;
-import tv.codely.mooc.courses.domain.CourseId;
-import tv.codely.mooc.courses.domain.CourseRepository;
-import tv.codely.shared.domain.criteria.Criteria;
-
-import tv.codely.shared.domain.criteria.Filter;
-
-import java.util.stream.Collectors;
-
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
+import tv.codely.mooc.courses.domain.Course;
+import tv.codely.mooc.courses.domain.CourseId;
+import tv.codely.mooc.courses.domain.CourseRepository;
+import tv.codely.shared.domain.criteria.Criteria;
+import tv.codely.shared.domain.criteria.Filter;
+
 public final class InMemoryCourseRepository implements CourseRepository {
-    private HashMap<String, Course> courses = new HashMap<>();
+	private final HashMap<String, Course> courses = new HashMap<>();
 
-    @Override
-    public void save(Course course) {
-        courses.put(course.id().value(), course);
-    }
+	@Override
+	public void save(Course course) {
+		courses.put(course.id().value(), course);
+	}
 
-    public Optional<Course> search(CourseId id) {
-        return Optional.ofNullable(courses.get(id.value()));
-    }
+	public Optional<Course> search(CourseId id) {
+		return Optional.ofNullable(courses.get(id.value()));
+	}
 
-    @Override
-    public List<Course> matching(Criteria criteria) {
-        List<Course> result =
-            new java.util.ArrayList<>(courses.values());
+	@Override
+	public List<Course> matching(Criteria criteria) {
+		List<Course> result = applyFilters(new ArrayList<>(courses.values()), criteria);
+		applyOrder(result, criteria);
+		return applyPagination(result, criteria);
+	}
 
-        // Aplicar filtros
-        for (tv.codely.shared.domain.criteria.Filter filter
-            : criteria.filters().filters()) {
+	private List<Course> applyFilters(List<Course> source, Criteria criteria) {
+		List<Course> result = source;
 
-            List<Course> filtered =
-                new java.util.ArrayList<>();
+		for (Filter filter : criteria.filters().filters()) {
+			result = filterCourses(result, filter);
+		}
 
-            for (Course course : result) {
-                if (matches(course, filter)) {
-                    filtered.add(course);
-                }
-            }
+		return result;
+	}
 
-            result = filtered;
-        }
+	private List<Course> filterCourses(List<Course> source, Filter filter) {
+		List<Course> filtered = new ArrayList<>();
 
-        // Aplicar orden
-        if (criteria.order().hasOrder()) {
-            sortCourses(
-                result,
-                criteria.order().orderBy().value(),
-                criteria.order().orderType().isAsc()
-            );
-        }
+		for (Course course : source) {
+			if (matches(course, filter)) {
+				filtered.add(course);
+			}
+		}
 
-        // Aplicar offset
-        int offset = criteria.offset().orElse(0);
+		return filtered;
+	}
 
-        if (offset >= result.size()) {
-            return java.util.Collections.emptyList();
-        }
+	private void applyOrder(List<Course> result, Criteria criteria) {
+		if (!criteria.order().hasOrder()) {
+			return;
+		}
 
-        // Aplicar limit
-        int limit = criteria.limit().orElse(
-            result.size() - offset
-        );
+		sortCourses(result, criteria.order().orderBy().value(), criteria.order().orderType().isAsc());
+	}
 
-        int end =
-            Math.min(offset + limit, result.size());
+	private List<Course> applyPagination(List<Course> result, Criteria criteria) {
+		int offset = criteria.offset().orElse(0);
 
-        return new java.util.ArrayList<>(
-            result.subList(offset, end)
-        );
-    }
+		if (offset >= result.size()) {
+			return Collections.emptyList();
+		}
 
-    private boolean matches(
-        Course course,
-        tv.codely.shared.domain.criteria.Filter filter
-    ) {
-        String courseValue =
-            fieldValue(course, filter.field().value());
+		int limit = criteria.limit().orElse(result.size() - offset);
+		int end = Math.min(offset + limit, result.size());
 
-        if (courseValue == null) {
-            return false;
-        }
+		return new ArrayList<>(result.subList(offset, end));
+	}
 
-        String expectedValue =
-            filter.value().value();
+	private boolean matches(Course course, Filter filter) {
+		String courseValue = fieldValue(course, filter.field().value());
 
-        switch (filter.operator()) {
-            case EQUAL:
-                return courseValue.equals(expectedValue);
+		if (courseValue == null) {
+			return false;
+		}
 
-            case NOT_EQUAL:
-                return !courseValue.equals(expectedValue);
+		String expectedValue = filter.value().value();
 
-            case GT:
-                return courseValue.compareTo(expectedValue) > 0;
+		return switch (filter.operator()) {
+			case EQUAL -> courseValue.equals(expectedValue);
+			case NOT_EQUAL -> !courseValue.equals(expectedValue);
+			case GT -> courseValue.compareTo(expectedValue) > 0;
+			case LT -> courseValue.compareTo(expectedValue) < 0;
+			case CONTAINS -> courseValue.contains(expectedValue);
+			case NOT_CONTAINS -> !courseValue.contains(expectedValue);
+		};
+	}
 
-            case LT:
-                return courseValue.compareTo(expectedValue) < 0;
+	private String fieldValue(Course course, String field) {
+		return switch (field) {
+			case "id" -> course.id().value();
+			case "name" -> course.name().value();
+			case "duration" -> course.duration().value();
+			default -> null;
+		};
+	}
 
-            case CONTAINS:
-                return courseValue.contains(expectedValue);
+	private void sortCourses(List<Course> courses, String field, boolean ascending) {
+		if (!isValidField(field)) {
+			return;
+		}
 
-            case NOT_CONTAINS:
-                return !courseValue.contains(expectedValue);
-        }
+		courses.sort((first, second) -> {
+			int comparison = fieldValue(first, field).compareTo(fieldValue(second, field));
+			return ascending ? comparison : -comparison;
+		});
+	}
 
-        return false;
-    }
-
-    private String fieldValue(
-        Course course,
-        String field
-    ) {
-        switch (field) {
-            case "id":
-                return course.id().value();
-
-            case "name":
-                return course.name().value();
-
-            case "duration":
-                return course.duration().value();
-
-            default:
-                return null;
-        }
-    }
-
-    private void sortCourses(
-        List<Course> courses,
-        String field,
-        boolean ascending
-    ) {
-        if (!isValidField(field)) {
-            return;
-        }
-
-        for (int i = 0; i < courses.size() - 1; i++) {
-            for (int j = i + 1; j < courses.size(); j++) {
-
-                String first =
-                    fieldValue(courses.get(i), field);
-
-                String second =
-                    fieldValue(courses.get(j), field);
-
-                int comparison =
-                    first.compareTo(second);
-
-                boolean shouldSwap =
-                    ascending
-                        ? comparison > 0
-                        : comparison < 0;
-
-                if (shouldSwap) {
-                    Course temp = courses.get(i);
-
-                    courses.set(i, courses.get(j));
-                    courses.set(j, temp);
-                }
-            }
-        }
-    }
-
-    private boolean isValidField(String field) {
-        return field.equals("id")
-            || field.equals("name")
-            || field.equals("duration");
-    }
+	private boolean isValidField(String field) {
+		return field.equals("id") || field.equals("name") || field.equals("duration");
+	}
 }

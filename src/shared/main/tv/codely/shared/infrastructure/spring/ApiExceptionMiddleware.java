@@ -105,6 +105,6 @@ public final class ApiExceptionMiddleware implements Filter {
     }
 
     private int statusFor(HashMap<Class<? extends DomainError>, HttpStatus> errorMapping, Throwable error) {
-        return (errorMapping == null ? HttpStatus.INTERNAL_SERVER_ERROR : errorMapping.getOrDefault(error.getClass(), HttpStatus.INTERNAL_SERVER_ERROR)).value();
+        return errorMapping.getOrDefault(error.getClass(), HttpStatus.INTERNAL_SERVER_ERROR).value();
     }
 }

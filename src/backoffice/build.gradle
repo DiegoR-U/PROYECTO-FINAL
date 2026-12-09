@@ -1,2 +1,6 @@
 dependencies {
+    // Backoffice infrastructure tests bootstrap the root BackofficeFrontendApplication.
+    // That frontend now contains Students/Enrollments controllers that reference
+    // classes from the :mooc module, so :mooc must be available on the test runtime classpath.
+    testImplementation project(":mooc")
 }
