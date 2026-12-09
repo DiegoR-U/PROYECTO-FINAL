@@ -4,6 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tv.codely.mooc.courses.domain.CourseId;
 import tv.codely.mooc.courses.domain.CourseIdMother;
+import tv.codely.mooc.students.domain.StudentId;
+import tv.codely.mooc.students.domain.StudentIdMother;
 
 import java.util.List;
 
@@ -12,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 final class EnrollmentPolicyShould {
 
-    private static final String STUDENT_ID = "s1";
+    private final StudentId studentId = StudentIdMother.random();
 
     private EnrollmentPolicy policy;
 
@@ -24,31 +26,27 @@ final class EnrollmentPolicyShould {
     @Test
     void allow_first_enrollment() {
         assertDoesNotThrow(
-            () -> policy.ensureNotEnrolled(List.of(), STUDENT_ID, CourseIdMother.random())
+            () -> policy.ensureNotEnrolled(List.of(), studentId, CourseIdMother.random())
         );
     }
 
     @Test
     void reject_duplicate_enrollment() {
         CourseId courseId = CourseIdMother.random();
-        List<Enrollment> existing = List.of(enrollmentOf(STUDENT_ID, courseId));
+        List<Enrollment> existing = List.of(new Enrollment("e1", studentId, courseId));
 
         assertThrows(
             AlreadyEnrolled.class,
-            () -> policy.ensureNotEnrolled(existing, STUDENT_ID, courseId)
+            () -> policy.ensureNotEnrolled(existing, studentId, courseId)
         );
     }
 
     @Test
     void allow_same_student_in_another_course() {
-        List<Enrollment> existing = List.of(enrollmentOf(STUDENT_ID, CourseIdMother.random()));
+        List<Enrollment> existing = List.of(new Enrollment("e1", studentId, CourseIdMother.random()));
 
         assertDoesNotThrow(
-            () -> policy.ensureNotEnrolled(existing, STUDENT_ID, CourseIdMother.random())
+            () -> policy.ensureNotEnrolled(existing, studentId, CourseIdMother.random())
         );
-    }
-
-    private Enrollment enrollmentOf(String studentId, CourseId courseId) {
-        return new Enrollment("e1", studentId, courseId);
     }
 }
