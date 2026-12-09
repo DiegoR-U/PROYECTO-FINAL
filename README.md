@@ -20,10 +20,9 @@
 
 ## 1. Equipo de trabajo
 
-**Nombre del equipo:** `<COMPLETAR: nombre del equipo>`
 
 | Integrante |
-|---|---|---|
+|---|
 | `DIEGO NICOLAS RAMOS LOPEZ` |
 | `JEAN PAUL MOLLAPAZA APAZA` |
 | `ANDRE JAFETH REVILLA CALDERON` |
