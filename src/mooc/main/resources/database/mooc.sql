@@ -61,3 +61,14 @@ CREATE TABLE IF NOT EXISTS domain_events (
 	ENGINE = InnoDB
 	DEFAULT CHARSET = utf8mb4
 	COLLATE = utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS enrollments (
+	id CHAR(36) NOT NULL,
+	student_id CHAR(36) NOT NULL,
+	course_id CHAR(36) NOT NULL,
+	PRIMARY KEY (id),
+	UNIQUE KEY uq_enrollments__student_course (student_id, course_id)
+)
+	ENGINE = InnoDB
+	DEFAULT CHARSET = utf8mb4
+	COLLATE = utf8mb4_unicode_ci;
