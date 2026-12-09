@@ -42,6 +42,8 @@
 <script>
 
 
+    const COURSES_API_URL = `${window.location.protocol}//${window.location.hostname}:8040/courses`;
+
     function addCoursesList(url) {
         console.log(url);
 
@@ -142,12 +144,12 @@
 
         const urlParts = inputs.map(input => input.name + "=" + input.value);
 
-        const url = "http://localhost:8091/courses?" + urlParts.join("&");
+        const url = COURSES_API_URL + "?" + urlParts.join("&");
 
         addCoursesList(url);
     }
 </script>
 
 <script>
-    addCoursesList("http://localhost:8091/courses");
+    addCoursesList(COURSES_API_URL);
 </script>
