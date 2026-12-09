@@ -1,10 +1,15 @@
 pipeline {
     agent any
 
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
+
     environment {
         SONAR_HOST_URL = 'http://sonarqube:9000'
         APP_URL        = 'http://app:8030'
         SELENIUM_REMOTE_URL = 'http://selenium:4444/wd/hub'
+        GITHUB_REPO    = 'DiegoR-U/PROYECTO-FINAL'
     }
 
     stages {
@@ -37,7 +42,7 @@ pipeline {
             }
             post {
                 always {
-                    junit allowEmptyResults: true, testResults: 'build/test-results/test/*.xml'
+                    junit allowEmptyResults: true, testResults: '**/build/test-results/test/*.xml'
                 }
             }
         }
@@ -140,10 +145,79 @@ pipeline {
                 '''
             }
         }
+        stage('11. Issue Management (GitHub Issues)') {
+            steps {
+                script {
+                    try {
+                        withCredentials([string(credentialsId: 'github-token', variable: 'GITHUB_TOKEN')]) {
+                            sh '''
+                                COMMIT=$(git rev-parse HEAD)
+                                DESDE="${GIT_PREVIOUS_SUCCESSFUL_COMMIT:-${COMMIT}~1}"
+                                ISSUES=$(git log --format=%B "${DESDE}..${COMMIT}" 2>/dev/null | grep -oE '#[0-9]+' | tr -d '#' | sort -un || true)
+                                if [ -z "$ISSUES" ]; then
+                                    echo "No hay issues referenciados en los commits de esta ejecucion"
+                                    exit 0
+                                fi
+                                for N in $ISSUES; do
+                                    printf '{"body":"Validado por el pipeline CI/CD: build #%s en verde (construccion, SonarQube, pruebas unitarias, funcionales, API, rendimiento y seguridad).\\\\nCommit: %s\\\\nDetalle: %s"}' "${BUILD_NUMBER}" "${COMMIT}" "${BUILD_URL}" > comentario.json
+                                    CODIGO=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+                                      -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+                                      -H "Accept: application/vnd.github+json" \
+                                      "https://api.github.com/repos/${GITHUB_REPO}/issues/${N}/comments" \
+                                      --data @comentario.json)
+                                    echo "Issue #${N}: comentario de seguimiento (HTTP ${CODIGO})"
+                                done
+                            '''
+                        }
+                    } catch (error) {
+                        echo "Gestion de issues omitida: ${error}"
+                    }
+                }
+            }
+        }
     }
 
     post {
+        failure {
+            script {
+                try {
+                    withCredentials([string(credentialsId: 'github-token', variable: 'GITHUB_TOKEN')]) {
+                        sh '''
+                            COMMIT=$(git rev-parse HEAD)
+                            printf '{"title":"Pipeline fallido: build #%s (commit %.7s)","body":"El pipeline CI/CD fallo en el build #%s.\\\\nCommit: %s\\\\nConsola: %s","labels":["bug"]}' "${BUILD_NUMBER}" "${COMMIT}" "${BUILD_NUMBER}" "${COMMIT}" "${BUILD_URL}" > issue.json
+                            CODIGO=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+                              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+                              -H "Accept: application/vnd.github+json" \
+                              "https://api.github.com/repos/${GITHUB_REPO}/issues" \
+                              --data @issue.json)
+                            echo "Issue de defecto creado en GitHub (HTTP ${CODIGO})"
+                        '''
+                    }
+                } catch (error) {
+                    echo "No se pudo crear el issue de defecto: ${error}"
+                }
+            }
+        }
         always {
+            script {
+                try {
+                    withEnv(["RESULTADO=${currentBuild.currentResult}"]) {
+                        withCredentials([string(credentialsId: 'team-webhook', variable: 'TEAM_WEBHOOK')]) {
+                            sh '''
+                                COMMIT=$(git rev-parse --short HEAD)
+                                MENSAJE="Pipeline PROYECTO-FINAL build #${BUILD_NUMBER}: ${RESULTADO} (commit ${COMMIT}). Detalle: ${BUILD_URL}"
+                                printf '{"text":"%s","content":"%s"}' "$MENSAJE" "$MENSAJE" > notificacion.json
+                                CODIGO=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+                                  -H "Content-Type: application/json" \
+                                  "${TEAM_WEBHOOK}" --data @notificacion.json)
+                                echo "Notificacion enviada al equipo (HTTP ${CODIGO})"
+                            '''
+                        }
+                    }
+                } catch (error) {
+                    echo "Notificacion al equipo omitida: ${error}"
+                }
+            }
             sh 'docker network disconnect ci-test_default $(hostname) || true'
             archiveArtifacts artifacts: 'docs/openapi.yaml, performance-tests/results.jtl, performance-tests/report/**, security-tests/**', allowEmptyArchive: true
         }
